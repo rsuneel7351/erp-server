@@ -122,12 +122,15 @@ export class AuthService {
         ] 
       });
 
+      const [firstName, ...lastNameParts] = dto.name.trim().split(' ');
+      const lastName = lastNameParts.join(' ') || '';
+
       const user = await tx.user.create({
         data: {
           email: dto.email,
           password: hashedPassword,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
+          firstName,
+          lastName,
           roles: { create: { roleId: superAdminRole.id } } 
         } 
       });

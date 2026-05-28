@@ -24,6 +24,7 @@ import { FeedbackModule } from './modules/feedback/feedback.module';
 import { BlogsModule } from './modules/blogs/blogs.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -68,5 +69,6 @@ import { AuditModule } from './modules/audit/audit.module';
     BlogsModule,
     ReportsModule,
     AuditModule,
+    MailModule,
   ] })
 export class AppModule {}

@@ -8,9 +8,15 @@ import { CreateStudentDto, UpdateStudentDto } from './dto/student.dto';
 import { FilterStudentsDto } from './dto/filter-students.dto';
 import { paginate } from '../../common/dto/pagination.dto';
 
+import { MailService } from '../mail/mail.service';
+import * as crypto from 'crypto';
+
 @Injectable()
 export class StudentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mailService: MailService,
+  ) {}
 
   // ─── Create Student ───────────────────────────
   async create(dto: CreateStudentDto) {
@@ -23,7 +29,9 @@ export class StudentsService {
       where: { email: dto.email } });
     if (existingEmail) throw new ConflictException('Email already registered');
 
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    // Auto-generate password if not provided
+    const rawPassword = dto.password || crypto.randomBytes(6).toString('hex'); // 12 chars
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
     // Get student role
     const studentRole = await this.prisma.role.findFirst({
@@ -70,6 +78,9 @@ export class StudentsService {
             ...(studentRole && {
               roles: { create: { roleId: studentRole.id } } }) } } } as any,
       include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } });
+
+    // Send welcome email
+    await this.mailService.sendWelcomeEmail(email, `${firstName} ${lastName}`, rawPassword);
 
     return student;
   }

@@ -4,12 +4,18 @@ import { paginate, PaginationDto } from '../../common/dto/pagination.dto';
 import { AttendanceStatus, Gender } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
+import { MailService } from '../mail/mail.service';
+import * as crypto from 'crypto';
+
 @Injectable()
 export class FacultyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async create(dto: {
-    email: string; password: string; firstName: string; lastName: string; phone?: string;
+    email: string; password?: string; firstName: string; lastName: string; phone?: string;
     employeeId: string; designation?: string; qualification?: string; specialization?: string;
     experience?: number; joiningDate?: string; gender?: Gender; bloodGroup?: string;
     address?: string; dateOfBirth?: string; departmentId?: string;
@@ -20,12 +26,13 @@ export class FacultyService {
     const existingEmp = await this.prisma.faculty.findFirst({ where: { employeeId: dto.employeeId } });
     if (existingEmp) throw new ConflictException('Employee ID already exists');
 
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const rawPassword = dto.password || crypto.randomBytes(6).toString('hex');
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
     const facultyRole = await this.prisma.role.findFirst({ where: { name: 'Faculty' } });
 
     const { email, password, firstName, lastName, phone, ...facultyData } = dto;
 
-    return this.prisma.faculty.create({
+    const faculty = await this.prisma.faculty.create({
       data: {
         employeeId: dto.employeeId,
         designation: dto.designation,
@@ -47,6 +54,11 @@ export class FacultyService {
             phone,
             ...(facultyRole && { roles: { create: { roleId: facultyRole.id } } }) } } } as any,
       include: { user: { select: { id: true, email: true, firstName: true, lastName: true } }, department: true } });
+
+    // Send welcome email
+    await this.mailService.sendWelcomeEmail(email, `${firstName} ${lastName}`, rawPassword);
+
+    return faculty;
   }
 
   async findAll(filters: PaginationDto & { departmentId?: string; isActive?: boolean }) {
